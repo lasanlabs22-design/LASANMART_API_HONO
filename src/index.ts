@@ -10,7 +10,11 @@ import { adminRoute } from './routes/admin.js';
 import { influencersRoute } from './routes/influencers.js';
 import { uploadsRoute } from './routes/uploads.js';
 import { accountRoute } from './routes/account.js';
-import { hoardingsRoute, adminHoardingsRoute } from './routes/hoardings.js';
+import {
+  hoardingsRoute,
+  adminHoardingsRoute,
+  vendorHoardingsRoute,
+} from './routes/hoardings.js';
 
 const app = new Hono();
 
@@ -58,6 +62,8 @@ app.use(
 
 /* ---------- Customer-facing (used by the mobile app) ---------- */
 app.route('/requests', requestsRoute);
+// Before /influencers — a vendor's own hoardings, from Lasan Hub
+app.route('/influencers/hoardings', vendorHoardingsRoute);
 app.route('/notifications', notificationsRoute);
 app.route('/reels', reelsRoute);
 app.route('/influencers', influencersRoute);

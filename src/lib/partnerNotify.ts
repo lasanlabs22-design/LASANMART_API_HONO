@@ -39,7 +39,8 @@ export async function notifyPartner(
   partnerId: string,
   payload: {
     assignmentId?: string;
-    type?: 'work' | 'profile';
+    /** 'hoarding' — a vendor's listing was approved or sent back */
+    type?: 'work' | 'profile' | 'hoarding';
     title: string;
     body: string;
   }

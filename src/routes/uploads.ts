@@ -9,7 +9,7 @@ export const uploadsRoute = new Hono<{ Variables: { phone: string } }>();
 
 /**
  * POST /uploads/signature
- * Body: { kind: 'reel' | 'photo' }
+ * Body: { kind: 'reel' | 'photo' | 'hoarding' }
  *
  * Reels need Vibes access — the same check as posting, so being turned
  * down now also means not being able to fill our storage. Each person's
@@ -52,6 +52,21 @@ uploadsRoute.post(
         .digest('hex')
         .slice(0, 16);
       folder = `profiles/${key}`;
+    } else if (body.kind === 'hoarding') {
+      // Lasan Hub vendors photographing their own sites
+      const result = await pool.query(
+        `SELECT id FROM influencers
+          WHERE phone = $1 AND role = 'vendor'
+            AND status IN ('pending', 'approved')`,
+        [phone]
+      );
+      const row = result.rows[0];
+
+      if (!row) {
+        return c.json({ error: 'Only vendors can upload hoarding photos' }, 403);
+      }
+
+      folder = `hoardings/vendors/${row.id}`;
     } else {
       return c.json({ error: 'Unknown upload kind' }, 400);
     }
