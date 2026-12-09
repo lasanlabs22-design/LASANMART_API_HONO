@@ -9,6 +9,7 @@ import { createNotification } from '../lib/notifications.js';
 import { pushToContact } from '../lib/push.js';
 import { ensureReportsTable, OPEN_REPORT } from '../lib/reelReports.js';
 import { signedUpload } from '../lib/uploadSignature.js';
+import { isHoardingVendor } from '../lib/hoardings.js';
 
 export const adminRoute = new Hono();
 
@@ -746,7 +747,8 @@ adminRoute.get('/influencers', async (c) => {
   const role = c.req.query('role');
   const q = c.req.query('q');
 
-  const conditions: string[] = [];
+  // Hoarding vendors are reviewed on the console's Hoardings page
+  const conditions: string[] = [`NOT ${isHoardingVendor('i')}`];
   const params: any[] = [];
 
   if (
@@ -802,7 +804,8 @@ adminRoute.get('/influencers', async (c) => {
           COUNT(*) FILTER (WHERE role = 'influencer')::int AS influencers,
           COUNT(*) FILTER (WHERE role = 'vendor')::int AS vendors,
           COUNT(*) FILTER (WHERE role = 'freelancer')::int AS freelancers
-        FROM influencers
+        FROM influencers i
+        WHERE NOT ${isHoardingVendor('i')}
       `),
     ]);
 
