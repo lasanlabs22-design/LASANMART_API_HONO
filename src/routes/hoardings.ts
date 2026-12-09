@@ -12,6 +12,7 @@ import {
   TEAM_ONLY_FIELDS,
   AVAILABILITY_FIELDS,
   cleanHoarding,
+  isHoardingVendor,
 } from '../lib/hoardings.js';
 
 /* ================= Customer-facing ================= */
@@ -74,7 +75,7 @@ adminHoardingsRoute.get('/', async (c) => {
   try {
     await ensureHoardingsTable();
 
-    const [list, counts] = await Promise.all([
+    const [list, counts, vendors] = await Promise.all([
       pool.query(
         `SELECT h.*,
                 CASE WHEN i.id IS NULL THEN NULL ELSE json_build_object(
@@ -98,9 +99,33 @@ adminHoardingsRoute.get('/', async (c) => {
           COUNT(DISTINCT city) FILTER (WHERE status = 'live')::int AS cities
         FROM hoardings
       `),
+      // Hoarding vendors are reviewed here, not on the Lasan Hub page
+      pool.query(
+        `SELECT i.id, i.name, i.phone, i.email, i.photo_url, i.company_name,
+                i.city, i.bio, i.status, i.review_note, i.reviewed_at,
+                i.created_at,
+                COUNT(h.id)::int AS listings,
+                COUNT(h.id) FILTER (WHERE h.status = 'live')::int AS live_listings
+           FROM influencers i
+           LEFT JOIN hoardings h ON h.vendor_id = i.id
+          WHERE ${isHoardingVendor('i')}
+          GROUP BY i.id
+          ORDER BY CASE i.status WHEN 'pending' THEN 0 ELSE 1 END,
+                   i.created_at DESC
+          LIMIT 500`
+      ),
     ]);
 
-    return c.json({ hoardings: list.rows, stats: counts.rows[0] });
+    const vendorStats = {
+      vendors: vendors.rows.length,
+      vendors_pending: vendors.rows.filter((v) => v.status === 'pending').length,
+    };
+
+    return c.json({
+      hoardings: list.rows,
+      stats: { ...counts.rows[0], ...vendorStats },
+      vendors: vendors.rows,
+    });
   } catch (err) {
     console.error('Failed to load hoardings:', err);
     return c.json({ error: 'Could not load hoardings' }, 500);
@@ -269,14 +294,12 @@ const MAX_PER_VENDOR = 200;
  */
 async function hoardingVendor(phone: string): Promise<{ id: string } | null> {
   const result = await pool.query(
-    `SELECT id, role, status, services FROM influencers WHERE phone = $1`,
+    `SELECT i.id FROM influencers i
+      WHERE i.phone = $1 AND ${isHoardingVendor('i')}
+        AND i.status IN ('pending', 'approved')`,
     [phone]
   );
-  const p = result.rows[0];
-  if (!p || p.role !== 'vendor') return null;
-  if (!Array.isArray(p.services) || !p.services.includes('Hoardings')) return null;
-  if (p.status !== 'pending' && p.status !== 'approved') return null;
-  return { id: p.id };
+  return result.rows[0] ? { id: result.rows[0].id } : null;
 }
 
 const NOT_ALLOWED = {

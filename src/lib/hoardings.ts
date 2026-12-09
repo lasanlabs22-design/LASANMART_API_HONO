@@ -85,6 +85,15 @@ export const TEAM_ONLY_FIELDS = ['status', 'sortOrder', 'reviewNote'] as const;
 /** A vendor can flip these without the listing going back to review */
 export const AVAILABILITY_FIELDS = ['availability', 'availableFrom'] as const;
 
+/**
+ * SQL for "this partner is a hoarding vendor": a vendor whose only
+ * service is Hoardings — exactly what Lasan Hub saves when a vendor
+ * picks the Hoardings type. Their review lives on the console's
+ * Hoardings page, not with the other Lasan Hub partners.
+ */
+export const isHoardingVendor = (alias: string) =>
+  `(${alias}.role = 'vendor' AND ${alias}.services = '["Hoardings"]'::jsonb)`;
+
 /** Most photos one hoarding can carry */
 const MAX_PHOTOS = 8;
 
