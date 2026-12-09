@@ -41,7 +41,12 @@ export function ensureHoardingsTable(): Promise<void> {
            updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
          );
          CREATE INDEX IF NOT EXISTS idx_hoardings_live_city
-           ON hoardings(city, area) WHERE status = 'live';`
+           ON hoardings(city, area) WHERE status = 'live';
+         ALTER TABLE hoardings ADD COLUMN IF NOT EXISTS vendor_id TEXT
+           REFERENCES influencers(id) ON DELETE CASCADE;
+         ALTER TABLE hoardings ADD COLUMN IF NOT EXISTS review_note TEXT;
+         CREATE INDEX IF NOT EXISTS idx_hoardings_vendor
+           ON hoardings(vendor_id) WHERE vendor_id IS NOT NULL;`
       )
       .then(() => undefined)
       .catch((err) => {
@@ -54,15 +59,31 @@ export function ensureHoardingsTable(): Promise<void> {
   return ready;
 }
 
-/** Everything the app and console read, in one place */
+/** Everything Lasan Mart reads — nothing about who listed it */
 export const HOARDING_COLUMNS = `id, title, media_type, city, area, address,
   latitude, longitude, width_ft::float AS width_ft, height_ft::float AS height_ft,
   illumination, facing, traffic, price_per_month, min_months,
   availability, to_char(available_from, 'YYYY-MM-DD') AS available_from,
   photos, description, status, sort_order, created_at, updated_at`;
 
+/** What the console and the listing vendor read: plus who and the review */
+export const HOARDING_TEAM_COLUMNS = `${HOARDING_COLUMNS}, vendor_id, review_note`;
+
 export const AVAILABILITY = ['available', 'booked'] as const;
-export const STATUSES = ['live', 'hidden'] as const;
+
+/**
+ * live → on Lasan Mart. hidden → taken down by the team.
+ * pending → a vendor's listing waiting for the team.
+ * rejected → sent back to the vendor with a review note.
+ * Lasan Mart only ever shows live ones.
+ */
+export const STATUSES = ['live', 'hidden', 'pending', 'rejected'] as const;
+
+/** Fields only the team may set — stripped from anything a vendor sends */
+export const TEAM_ONLY_FIELDS = ['status', 'sortOrder', 'reviewNote'] as const;
+
+/** A vendor can flip these without the listing going back to review */
+export const AVAILABILITY_FIELDS = ['availability', 'availableFrom'] as const;
 
 /** Most photos one hoarding can carry */
 const MAX_PHOTOS = 8;
@@ -172,8 +193,22 @@ export function cleanHoarding(body: any, creating: boolean): Clean {
   }
 
   if (body.status !== undefined) {
-    if (!STATUSES.includes(body.status)) return fail('Status must be live or hidden');
+    if (!STATUSES.includes(body.status)) {
+      return fail('Status must be live, hidden, pending or rejected');
+    }
     values.status = body.status;
+  }
+
+  const reviewNote = text(body.reviewNote, 500);
+  if (reviewNote !== undefined) values.review_note = reviewNote;
+
+  // Sending one back needs a reason the vendor can act on
+  if (values.status === 'rejected' && !values.review_note) {
+    return fail('Add a note telling the vendor what to fix');
+  }
+  // Approved means nothing left to fix
+  if (values.status === 'live' && reviewNote === undefined) {
+    values.review_note = null;
   }
 
   if (body.photos !== undefined) {

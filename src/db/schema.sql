@@ -344,7 +344,7 @@ CREATE TABLE IF NOT EXISTS hoardings (
   available_from DATE,
   photos JSONB NOT NULL DEFAULT '[]'::jsonb,
   description TEXT,
-  status TEXT NOT NULL DEFAULT 'live',              -- live | hidden
+  status TEXT NOT NULL DEFAULT 'live',              -- live | hidden | pending | rejected
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -352,3 +352,12 @@ CREATE TABLE IF NOT EXISTS hoardings (
 
 CREATE INDEX IF NOT EXISTS idx_hoardings_live_city
   ON hoardings(city, area) WHERE status = 'live';
+
+-- Listings Lasan Hub vendors send in. vendor_id is null for the team's
+-- own. A vendor's listing starts as status 'pending' and only reaches
+-- the app once the team sets it 'live'; 'rejected' carries review_note.
+ALTER TABLE hoardings ADD COLUMN IF NOT EXISTS vendor_id TEXT
+  REFERENCES influencers(id) ON DELETE CASCADE;
+ALTER TABLE hoardings ADD COLUMN IF NOT EXISTS review_note TEXT;
+CREATE INDEX IF NOT EXISTS idx_hoardings_vendor
+  ON hoardings(vendor_id) WHERE vendor_id IS NOT NULL;
