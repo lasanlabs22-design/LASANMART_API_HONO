@@ -15,6 +15,7 @@ import {
   adminHoardingsRoute,
   vendorHoardingsRoute,
 } from './routes/hoardings.js';
+import { localRoute, adminLocalRoute } from './routes/local.js';
 
 const app = new Hono();
 
@@ -70,10 +71,12 @@ app.route('/influencers', influencersRoute);
 app.route('/uploads', uploadsRoute);
 app.route('/account', accountRoute);
 app.route('/hoardings', hoardingsRoute);
+app.route('/local', localRoute);
 
 /* ---------- Team-facing (used by the admin console) ---------- */
 // Before /admin, so its own admin-key check handles these paths
 app.route('/admin/hoardings', adminHoardingsRoute);
+app.route('/admin/local', adminLocalRoute);
 app.route('/admin', adminRoute);
 
 serve({ fetch: app.fetch, port: config.port }, (info) => {

@@ -2,6 +2,7 @@ import { pool } from '../db/pool.js';
 import { deleteVideo } from './cloudinary.js';
 import { deletablePublicId, fileStillUsed } from './media.js';
 import { ensureReportsTable } from './reelReports.js';
+import { ensureLocalTable } from './local.js';
 
 /**
  * Removes everything we hold about one contact. Irreversible.
@@ -29,6 +30,7 @@ export async function deleteContactData(contactId: string): Promise<number> {
     ).rows[0]?.phone;
 
     await ensureReportsTable();
+    await ensureLocalTable();
 
     await client.query('BEGIN');
 
@@ -37,6 +39,9 @@ export async function deleteContactData(contactId: string): Promise<number> {
       await client.query('DELETE FROM reel_reports WHERE reporter = $1', [
         `phone:${phone}`,
       ]);
+
+      // By number, so one the team added for them goes as well
+      await client.query('DELETE FROM local_businesses WHERE phone = $1', [phone]);
     }
 
     // Order matters where foreign keys don't cascade

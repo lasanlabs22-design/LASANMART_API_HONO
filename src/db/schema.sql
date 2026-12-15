@@ -361,3 +361,31 @@ ALTER TABLE hoardings ADD COLUMN IF NOT EXISTS vendor_id TEXT
 ALTER TABLE hoardings ADD COLUMN IF NOT EXISTS review_note TEXT;
 CREATE INDEX IF NOT EXISTS idx_hoardings_vendor
   ON hoardings(vendor_id) WHERE vendor_id IS NOT NULL;
+
+-- Local: the directory of businesses in Lasan Mart's Local tab. One per
+-- phone number. Owners list themselves with a verified number; the team
+-- can add one for an owner who agreed. Nothing shows until it's 'live'.
+-- Also created on first use by src/lib/local.ts.
+CREATE TABLE IF NOT EXISTS local_businesses (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  contact_id TEXT REFERENCES contacts(id) ON DELETE CASCADE,
+  phone TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  services JSONB NOT NULL DEFAULT '[]'::jsonb,
+  about TEXT,
+  area TEXT NOT NULL,
+  city TEXT NOT NULL,
+  address TEXT,
+  latitude DOUBLE PRECISION,
+  longitude DOUBLE PRECISION,
+  photos JSONB NOT NULL DEFAULT '[]'::jsonb,
+  status TEXT NOT NULL DEFAULT 'pending',           -- live | hidden | pending | rejected
+  review_note TEXT,
+  consent_at TIMESTAMPTZ NOT NULL,                  -- when the owner agreed to be public
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_local_businesses_status
+  ON local_businesses(status, created_at DESC);
