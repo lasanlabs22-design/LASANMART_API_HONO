@@ -72,7 +72,7 @@ export const LOCAL_STATUSES = ['live', 'hidden', 'pending', 'rejected'] as const
 export const LOCAL_CATEGORIES = [
   'home', 'food', 'health', 'beauty', 'education', 'auto', 'events',
   'electronics', 'retail', 'fashion', 'fitness', 'interiors', 'property',
-  'travel', 'jewellery', 'finance',
+  'travel', 'jewellery', 'finance', 'other',
 ];
 
 const MAX_SERVICES = 8;
