@@ -1,5 +1,6 @@
 import { pool } from '../db/pool.js';
 import { isOwnMedia } from './media.js';
+import { text, number, type Clean } from './clean.js';
 
 /**
  * Hoardings the team lists from the console, shown in the app under
@@ -96,31 +97,6 @@ export const isHoardingVendor = (alias: string) =>
 
 /** Most photos one hoarding can carry */
 const MAX_PHOTOS = 8;
-
-/* ---------- Field cleaners ----------
-   Each returns the value to store, null to clear it, or undefined when
-   the field wasn't sent (so a PATCH leaves it alone). */
-
-function text(raw: unknown, max: number): string | null | undefined {
-  if (raw === undefined) return undefined;
-  const v = raw === null ? '' : String(raw).trim();
-  return v ? v.slice(0, max) : null;
-}
-
-function number(
-  raw: unknown,
-  min: number,
-  max: number,
-  integer = false
-): number | null | undefined | false {
-  if (raw === undefined) return undefined;
-  if (raw === null || raw === '') return null;
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n < min || n > max) return false;
-  return integer ? Math.round(n) : n;
-}
-
-type Clean = { values: Record<string, unknown>; error?: string };
 
 /**
  * Checks and tidies what the console sent. With `creating`, the fields
