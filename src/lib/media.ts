@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { config } from '../config.js';
 import { pool } from '../db/pool.js';
 
@@ -11,6 +12,15 @@ type Kind = 'video' | 'image';
 
 function base(kind: Kind) {
   return `https://res.cloudinary.com/${config.cloudinary.cloudName}/${kind}/upload/`;
+}
+
+/**
+ * Where one person's photos go. Keyed on the number, as they may come
+ * before we have a contact row — hashed, so it isn't readable in URLs.
+ */
+export function photoFolder(phone: string) {
+  const key = crypto.createHash('sha256').update(phone).digest('hex').slice(0, 16);
+  return `profiles/${key}`;
 }
 
 /** True when the URL is a file in our own Cloudinary account */

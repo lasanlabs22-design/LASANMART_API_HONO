@@ -4,6 +4,7 @@ import { adminAuth } from '../middleware/adminAuth.js';
 import { notifyStatusChange } from '../lib/notifications.js';
 import { deleteVideo } from '../lib/cloudinary.js';
 import { deleteContactData } from '../lib/contactDeletion.js';
+import { removeUnusedPhotos } from '../lib/photoCleanup.js';
 import { notifyPartner } from '../lib/partnerNotify.js';
 import { createNotification } from '../lib/notifications.js';
 import { pushToContact } from '../lib/push.js';
@@ -906,13 +907,15 @@ adminRoute.delete('/influencers/:id', async (c) => {
 
   try {
     const result = await pool.query(
-      'DELETE FROM influencers WHERE id = $1 RETURNING id',
+      'DELETE FROM influencers WHERE id = $1 RETURNING phone',
       [id]
     );
 
     if (result.rows.length === 0) {
       return c.json({ error: 'Creator not found' }, 404);
     }
+
+    void removeUnusedPhotos(result.rows[0].phone);
 
     // influencer_requests cascades on delete
     return c.json({ success: true });

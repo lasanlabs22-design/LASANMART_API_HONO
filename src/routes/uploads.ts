@@ -1,9 +1,9 @@
-import crypto from 'crypto';
 import { Hono } from 'hono';
 import { pool } from '../db/pool.js';
 import { requirePhone } from '../middleware/requirePhone.js';
 import { rateLimit, HOUR } from '../lib/rateLimit.js';
 import { signedUpload } from '../lib/uploadSignature.js';
+import { photoFolder } from '../lib/media.js';
 
 export const uploadsRoute = new Hono<{ Variables: { phone: string } }>();
 
@@ -44,14 +44,7 @@ uploadsRoute.post(
 
       folder = `reels/${row.id}`;
     } else if (body.kind === 'photo') {
-      // May come before we have a contact row, so the folder is keyed
-      // on the number instead — hashed, so it isn't readable in URLs
-      const key = crypto
-        .createHash('sha256')
-        .update(phone)
-        .digest('hex')
-        .slice(0, 16);
-      folder = `profiles/${key}`;
+      folder = photoFolder(phone);
     } else if (body.kind === 'hoarding') {
       // Lasan Hub vendors photographing their own sites
       const result = await pool.query(

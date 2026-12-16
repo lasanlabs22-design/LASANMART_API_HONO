@@ -3,6 +3,7 @@ import { deleteVideo } from './cloudinary.js';
 import { deletablePublicId, fileStillUsed } from './media.js';
 import { ensureReportsTable } from './reelReports.js';
 import { ensureLocalTable } from './local.js';
+import { removeUnusedPhotos } from './photoCleanup.js';
 
 /**
  * Removes everything we hold about one contact. Irreversible.
@@ -15,6 +16,8 @@ export async function deleteContactData(contactId: string): Promise<number> {
   const client = await pool.connect();
 
   let reels: { public_id: string | null; video_url: string | null }[];
+  let phone: string | undefined;
+  let listingPhotos: unknown;
 
   try {
     // Collect the Cloudinary ids before the rows disappear
@@ -25,7 +28,7 @@ export async function deleteContactData(contactId: string): Promise<number> {
       )
     ).rows;
 
-    const phone = (
+    phone = (
       await client.query('SELECT phone FROM contacts WHERE id = $1', [contactId])
     ).rows[0]?.phone;
 
@@ -41,7 +44,12 @@ export async function deleteContactData(contactId: string): Promise<number> {
       ]);
 
       // By number, so one the team added for them goes as well
-      await client.query('DELETE FROM local_businesses WHERE phone = $1', [phone]);
+      listingPhotos = (
+        await client.query(
+          'DELETE FROM local_businesses WHERE phone = $1 RETURNING photos',
+          [phone]
+        )
+      ).rows[0]?.photos;
     }
 
     // Order matters where foreign keys don't cascade
@@ -69,6 +77,9 @@ export async function deleteContactData(contactId: string): Promise<number> {
 
     if (await deleteVideo(publicId)) filesRemoved += 1;
   }
+
+  // Their profile photo, logo and listing photos
+  if (phone) await removeUnusedPhotos(phone, listingPhotos);
 
   return filesRemoved;
 }
