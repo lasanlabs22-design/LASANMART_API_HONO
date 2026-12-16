@@ -7,6 +7,7 @@ import { signedUpload } from '../lib/uploadSignature.js';
 import { createNotification } from '../lib/notifications.js';
 import { pushToContact } from '../lib/push.js';
 import { text } from '../lib/clean.js';
+import { removeUnusedPhotos } from '../lib/photoCleanup.js';
 import {
   ensureLocalTable,
   cleanLocal,
@@ -151,7 +152,12 @@ localRoute.put('/mine', requirePhone, rateLimit('local-listing', 30, HOUR), asyn
 localRoute.delete('/mine', requirePhone, async (c) => {
   try {
     await ensureLocalTable();
-    await pool.query('DELETE FROM local_businesses WHERE phone = $1', [c.get('phone')]);
+    const phone = c.get('phone');
+    const result = await pool.query(
+      'DELETE FROM local_businesses WHERE phone = $1 RETURNING photos',
+      [phone]
+    );
+    if (result.rows[0]) void removeUnusedPhotos(phone, result.rows[0].photos);
     return c.json({ success: true });
   } catch (err) {
     console.error('Failed to delete own listing:', err);
@@ -328,10 +334,12 @@ adminLocalRoute.delete('/:id', async (c) => {
   try {
     await ensureLocalTable();
     const result = await pool.query(
-      'DELETE FROM local_businesses WHERE id = $1 RETURNING id',
+      'DELETE FROM local_businesses WHERE id = $1 RETURNING phone, photos',
       [c.req.param('id')]
     );
-    if (result.rows.length === 0) return c.json({ error: 'Business not found' }, 404);
+    const gone = result.rows[0];
+    if (!gone) return c.json({ error: 'Business not found' }, 404);
+    void removeUnusedPhotos(gone.phone, gone.photos);
     return c.json({ success: true });
   } catch (err) {
     console.error('Failed to delete local business:', err);
