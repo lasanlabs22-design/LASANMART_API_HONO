@@ -11,6 +11,7 @@ import { pushToContact } from '../lib/push.js';
 import { ensureReportsTable, OPEN_REPORT } from '../lib/reelReports.js';
 import { signedUpload } from '../lib/uploadSignature.js';
 import { isHoardingVendor } from '../lib/hoardings.js';
+import { REGISTRATION_SOURCE } from '../lib/registrations.js';
 
 export const adminRoute = new Hono();
 
@@ -93,7 +94,7 @@ adminRoute.get('/assignees', async (c) => {
 });
 
 /**
- * GET /admin/requests?status=new&type=plan&assignedTo=Ravi&q=aaron&page=1
+ * GET /admin/requests?status=new&type=plan&kind=registration&assignedTo=Ravi&q=aaron&page=1
  * The main list, with filters and search.
  */
 adminRoute.get('/requests', async (c) => {
@@ -118,6 +119,15 @@ adminRoute.get('/requests', async (c) => {
   if (type) {
     params.push(type);
     conditions.push(`r.type = $${params.length}`);
+  }
+
+  // Company registrations are 'custom' requests marked in their details;
+  // the console's Registrations page lists just those
+  if (c.req.query('kind') === 'registration') {
+    params.push(REGISTRATION_SOURCE);
+    conditions.push(
+      `r.type = 'custom' AND r.details->>'source' = $${params.length}`
+    );
   }
 
   if (assignedTo) {
