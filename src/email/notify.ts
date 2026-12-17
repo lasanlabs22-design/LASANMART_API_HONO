@@ -1,5 +1,6 @@
 import { Resend } from 'resend';
 import { config } from '../config.js';
+import { REGISTRATION_SOURCE } from '../lib/registrations.js';
 
 const resend = new Resend(config.resend.apiKey);
 
@@ -61,15 +62,25 @@ const TYPE_META: Record<
     dark: '#115E59',
     emoji: '🧰',
   },
+  registration: {
+    label: 'Company Registration',
+    accent: '#4F46E5',
+    dark: '#312E81',
+    emoji: '🏢',
+  },
 };
 
 /**
- * The app sends freelancer requests and tool enquiries as 'custom', the
- * same as a genuine custom requirement. Their details say which they
- * are, so the email can say so too. Works for older app versions.
+ * The app sends freelancer requests, tool enquiries and company
+ * registrations as 'custom', the same as a genuine custom requirement.
+ * Their details say which they are, so the email can say so too.
+ * Works for older app versions.
  */
 function metaKeyFor(type: string, details?: Record<string, any> | null) {
   if (type === 'custom' && details?.source === 'Freelancers') return 'freelancer';
+  if (type === 'custom' && details?.source === REGISTRATION_SOURCE) {
+    return 'registration';
+  }
   if (type === 'custom' && details?.tool) return 'tool';
   return type;
 }
